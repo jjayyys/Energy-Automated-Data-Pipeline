@@ -1,0 +1,71 @@
+%% Energy Sustainability Data Pipeline - AWS Architecture (Mermaid)
+flowchart LR
+  subgraph Ingestion[L1: Ingestion - Landing Zone (S3)]
+    direction TB
+    S3[Amazon S3
+(Landing Zone / Raw bucket)]
+  end
+
+  subgraph Event[Event / Orchestration]
+    direction TB
+    S3Event[S3 Event Notification
+or EventBridge]
+    EventBridge[EventBridge (optional)]
+  end
+
+  subgraph Processing[Data Processing & Cleansing]
+    direction TB
+    Lambda[Cleansing Lambda
+(stateless, short-run)]
+    DLQ[SQS DLQ]
+    LambdaRetries[(Retries & DLQ)]
+  end
+
+  subgraph Storage[Structured Storage]
+    direction TB
+    RDS[(Amazon RDS
+PostgreSQL - Multi-AZ)]
+    ReadReplica[(Optional Read Replica)]
+  end
+
+  subgraph Observability[Observability & Ops]
+    direction TB
+    CloudWatch[CloudWatch Logs & Metrics]
+    XRay[AWS X-Ray (tracing)]
+    SNS[Amazon SNS Alerts]
+  end
+
+  subgraph Security[Security & Governance]
+    direction TB
+    KMS[AWS KMS (SSE)]
+    IAM[IAM Roles & Policies]
+    VPC[VPC + Subnets + Security Groups]
+  end
+
+  subgraph BI[Reporting & Consumption]
+    direction TB
+    QuickSight[Amazon QuickSight]
+    PowerBI[Power BI (via DirectQuery / ETL)]
+    AnalyticsUsers[Analysts / Execs]
+  end
+
+  %% Flows
+  S3 -->|object create| S3Event
+  S3Event -->|trigger| Lambda
+  EventBridge --> Lambda
+  Lambda -->|cleaned/validated rows| RDS
+  Lambda -->|on failure| DLQ
+  DLQ -->|manual or automated replay| Lambda
+  RDS --> ReadReplica
+  RDS --> QuickSight
+  RDS --> PowerBI
+  Lambda --> CloudWatch
+  Lambda --> XRay
+  CloudWatch --> SNS
+  Security -->|applies| S3
+  Security -->|applies| Lambda
+  Security -->|applies| RDS
+
+  %% Notes
+  classDef infra fill:#f8f9fa,stroke:#333,stroke-width:1px;
+  class S3,S3Event,EventBridge,Lambda,RDS,DLQ,CloudWatch,XRay,KMS,IAM,VPC,QuickSight,PowerBI,ReadReplica infra;

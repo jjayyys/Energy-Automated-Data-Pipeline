@@ -1,0 +1,30 @@
+---
+config:
+  layout: dagre
+---
+flowchart TB
+ subgraph Ingestion["Ingestion - Landing Zone"]
+        S3["Amazon S3 - Raw Data"]
+  end
+ subgraph Event["Event & Orchestration"]
+        S3Event["S3 Event Notification"]
+  end
+ subgraph Processing["Data Processing &amp; Cleansing"]
+        Lambda["AWS Lambda - Cleansing"]
+        DLQ["SQS Dead Letter Queue"]
+  end
+ subgraph Storage["Structured Storage"]
+        RDS["Amazon RDS PostgreSQL"]
+        ReadReplica["Read Replica (optional)"]
+  end
+ subgraph Observability["Logging &amp; Monitoring"]
+        CloudWatch["CloudWatch Logs & Metrics"]
+        pgAdmin["pgAdmin (Query)"]
+  end
+    S3 -- Object Created --> S3Event
+    S3Event -- Trigger Lambda --> Lambda
+    Lambda -- Cleaned Data --> RDS
+    Lambda -- Failure --> DLQ
+    DLQ -- Replay --> Lambda
+    RDS --> ReadReplica
+    Storage --> Observability
